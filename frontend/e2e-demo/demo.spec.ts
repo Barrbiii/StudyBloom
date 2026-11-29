@@ -4,6 +4,15 @@ import { execFileSync } from 'node:child_process';
 
 test('CLI-демопрофиль: реальные примеры и мобильный ежедневник',async({page},info)=>{
   test.setTimeout(120000);
+  page.on('response',response=>{
+    const path=new URL(response.url()).pathname;
+    if(path.startsWith('/api/')&&response.status()>=400)
+      console.log('API status:',response.request().method(),path,response.status());
+  });
+  page.on('requestfailed',request=>{
+    const path=new URL(request.url()).pathname;
+    if(path.startsWith('/api/')) console.log('API network failure:',request.method(),path);
+  });
   const username='demo_browser_'+randomUUID().replaceAll('-','');
   const password=randomUUID()+randomUUID();
   execFileSync('python3',['../scripts/create-demo.py','--username',username],{
