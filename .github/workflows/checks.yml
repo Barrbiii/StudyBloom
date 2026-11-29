@@ -80,6 +80,10 @@ jobs:
           name: live-browser-screenshots-${{ matrix.arch }}
           path: frontend/test-results-live/
           retention-days: 14
+      - name: Проверить создание отдельного демонстрационного профиля
+        run: |
+          docker compose restart frontend
+          STUDYBLOOM_TEST_DEMO=1 python scripts/verify-demo.py
       - name: Проверить восстановление приватной резервной копии
         run: STUDYBLOOM_TEST_RESTORE=1 python scripts/verify-restore.py
       - name: Проверить потерю БД и восстановление готовности
