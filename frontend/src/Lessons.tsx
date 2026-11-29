@@ -10,12 +10,18 @@ export function LessonsProvider({ children }: { children: React.ReactNode }) {
   const [loadError, setError] = React.useState('');
   async function load() {
     const id=++requestId.current;
-    const r = await apiFetch('/api/lessons');
-    if (!r.ok) throw Error();
-    const data: Lesson[] = await r.json();
-    if(id===requestId.current){setLessons(data);setError('');}
+    try {
+      const r = await apiFetch('/api/lessons');
+      if (!r.ok) throw Error();
+      const data: Lesson[] = await r.json();
+      if(id===requestId.current){setLessons(data);setError('');}
+    } catch (error) {
+      if(id!==requestId.current) return;
+      setError('Не удалось загрузить расписание.');
+      throw error;
+    }
   }
-  React.useEffect(() => { void load().catch(() => setError('Не удалось загрузить расписание.')); return()=>{requestId.current++;}; }, []);
+  React.useEffect(() => { void load().catch(() => {}); return()=>{requestId.current++;}; }, []);
   return <Context.Provider value={{ lessons, draft, setDraft, load, loadError }}>{children}</Context.Provider>;
 }
 export function useLessons(): Store {

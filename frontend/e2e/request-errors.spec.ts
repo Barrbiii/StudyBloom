@@ -27,7 +27,7 @@ test('ошибки события объясняются без потери в�
     if(code===0)await expect(editor.getByRole('alert')).toContainText('соединение');
   }
 });
-test('старый ответ расписания не затирает созданное занятие',async({page})=>{
+for(const stale of ['success','http-error','network-error']) test(`старый ответ расписания ${stale} не затирает новое занятие`,async({page})=>{
   let old:any;let gets=0;
   const lesson={id:1,subject_id:1,weekday:0,starts_at:'09:00',ends_at:'10:00',starts_on:'2026-01-01',ends_on:'2027-12-31',room:'210',teacher:'Волков'};
   await page.route('**/api/**',async route=>{
@@ -44,8 +44,9 @@ test('старый ответ расписания не затирает соз�
   await page.getByRole('button',{name:'Добавить занятие',exact:true}).click();
   await page.getByRole('button',{name:'Сохранить занятие',exact:true}).click();
   await expect(page.locator('.lesson-card')).toHaveCount(1);
-  const delivered=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/lessons'&&r.request().method()==='GET');
-  await old.fulfill({json:[]});await delivered;
+  if(stale==='network-error') await old.abort('failed');
+  else await old.fulfill({status:stale==='http-error'?503:200,json:[]});
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   await expect(page.locator('.lesson-card')).toHaveCount(1);
+  await expect(page.getByText('Не удалось загрузить расписание.',{exact:false})).toHaveCount(0);
 });
