@@ -28,3 +28,5 @@ test-results-live/
 
 # Private database backups contain account hashes/session data.
 backups/
+
+frontend/test-results-demo/
