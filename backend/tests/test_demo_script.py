@@ -34,3 +34,25 @@ def test_new_demo_and_collision_preserve_data(raw_client, monkeypatch):
 def test_reject_unsafe_demo_destinations(url):
     with pytest.raises(demo.DemoError):
         demo.Api(url)
+
+
+def test_sample_curriculum_dates_and_account_isolation(raw_client, monkeypatch):
+    from datetime import date
+    monkeypatch.setenv('AUTH_COOKIE_SECURE', 'false')
+    api = adapter(raw_client)
+    demo.create_profile(api, 'demo_curriculum', 'private-demo-password')
+    # A month/year boundary must still produce future deadlines and aware event times.
+    demo.populate_study(api, date(2026, 12, 31))
+    assert len(api('/tasks')) == 3
+    assert sum(row['completed'] for row in api('/tasks')) == 1
+    assert len(api('/subjects')) == 2
+    assert api('/deadlines')[0]['due_date'] == '2027-01-02'
+    event = api('/events')[0]
+    assert event['starts_at'] == '2026-12-31T13:00:00Z'
+    assert event['title'].startswith('[Демо]')
+    assert {row['weekday'] for row in api('/lessons')} == {3, 4}
+    assert api('/pomodoro/history') == []
+    api('/auth/logout', {})
+    demo.create_profile(api, 'demo_empty', 'private-demo-password')
+    archive = api('/export/study')
+    assert all(not rows for rows in archive['data'].values())

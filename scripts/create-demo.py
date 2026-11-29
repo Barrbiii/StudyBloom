@@ -1,5 +1,7 @@
 """Create a NEW isolated demonstration account through the public API. No SQL writes."""
 import argparse
+from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 import getpass
 import http.cookiejar
 import json
@@ -63,6 +65,30 @@ def create_profile(api, username, password):
     api('/auth/login', credentials)
 
 
+
+def populate_study(api, day):
+    """Synthetic curriculum, anchored to the server's Moscow day, not hard-coded dates."""
+    subjects = [api('/subjects', {'name': name, 'color': color}) for name, color in [
+        ('[Демо] Математика', '#bc788f'), ('[Демо] История искусства', '#8caa91')]]
+    report = api('/tasks', {'title': '[Демо] Подготовить доклад', 'priority': 'high'})
+    for title in ['Выбрать тему', 'Собрать источники', 'Подготовить слайды']:
+        api(f"/tasks/{report['id']}/subtasks", {'title': '[Демо] ' + title})
+    api('/tasks', {'title': '[Демо] Повторить конспект', 'priority': 'normal'})
+    completed = api('/tasks', {'title': '[Демо] Разобрать материалы', 'priority': 'low'})
+    api(f"/tasks/{completed['id']}", {'completed': True}, 'PATCH')
+    api('/deadlines', {'title': '[Демо] Сдать доклад', 'subject_id': subjects[0]['id'],
+        'due_date': (day + timedelta(days=2)).isoformat()})
+    start = datetime.combine(day, time(16), ZoneInfo('Europe/Moscow'))
+    api('/events', {'title': '[Демо] Репетиция выступления', 'starts_at': start.isoformat(),
+        'ends_at': (start + timedelta(minutes=45)).isoformat(), 'location': '[Демо] Библиотека'})
+    for offset, subject in enumerate(subjects):
+        api('/lessons', {'subject_id': subject['id'], 'weekday': (day.weekday() + offset) % 7,
+            'starts_at': '10:00', 'ends_at': '11:30',
+            'starts_on': (day - timedelta(days=7)).isoformat(),
+            'ends_on': (day + timedelta(days=28)).isoformat(),
+            'room': '[Демо] 204', 'teacher': '[Демо] Преподаватель'})
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--url', default='http://localhost:5173')
@@ -75,10 +101,15 @@ def main():
             password = getpass.getpass('Новый пароль демопрофиля (не публикуется): ')
             if password != getpass.getpass('Повтори пароль: '):
                 raise DemoError('Пароли не совпадают.')
+        print(f'Новый демонстрационный логин: {args.username}')
         create_profile(api, args.username, password)
+        day = date.fromisoformat(api('/dashboard?tz=Europe/Moscow')['day'])
+        populate_study(api, day)
+        api('/auth/logout', {})
         print(f'Создан отдельный профиль: {args.username}. Пароль не выводится.')
     except (DemoError, KeyboardInterrupt, EOFError) as error:
         print(f'Остановлено: {error or "ввод отменён"}')
+        print('При сбое часть примеров могла сохраниться. Проверь профиль; автоматического удаления нет.')
         return 1
     return 0
 
