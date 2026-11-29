@@ -13,8 +13,18 @@ export function Subtasks({ taskId, title }: { taskId: number; title: string }) {
   const [error, setError] = React.useState('');
   const requestId = React.useRef(0);
   const base = `/api/tasks/${taskId}/subtasks`;
-  async function load() { const id=++requestId.current; const r = await apiFetch(base); if (!r.ok) throw Error(); const data: Item[]=await r.json(); if(id===requestId.current){setItems(data);setReady(true);} }
-  React.useEffect(() => { if (open) void load().catch(() => setError('Не удалось загрузить шаги.')); return()=>{requestId.current++;}; }, [open]);
+  async function load() {
+    const id=++requestId.current;
+    try {
+      const r = await apiFetch(base); if (!r.ok) throw Error();
+      const data: Item[]=await r.json();
+      if(id===requestId.current){setItems(data);setReady(true);setError('');}
+    } catch(error) {
+      if(id!==requestId.current) return;
+      setError('Не удалось загрузить шаги.'); throw error;
+    }
+  }
+  React.useEffect(() => { if (open) void load().catch(() => {}); return()=>{requestId.current++;}; }, [open, taskId]);
   async function write(method: string, suffix: string, data?: object) {
     if (busy) return;
     setBusy(true); setError('');
@@ -28,7 +38,7 @@ export function Subtasks({ taskId, title }: { taskId: number; title: string }) {
   return <div className="subtasks">
     <button type="button" className="subtask-toggle" aria-expanded={open} aria-label={`Шаги задачи: ${title}`} onClick={() => setOpen(!open)}>Шаги задачи {open ? '▴' : '▾'}{ready ? ` · ${items.filter(i => i.completed).length}/${items.length}` : ''}</button>
     {open && <div role="region" aria-label={`Чек-лист: ${title}`}>
-      {error && <p role="alert">{error} <button type="button" onClick={() => { setError(''); void load().catch(() => setError('Сервер недоступен.')); }}>Повторить загрузку шагов</button></p>}
+      {error && <p role="alert">{error} <button type="button" onClick={() => { setError(''); void load().catch(() => {}); }}>Повторить загрузку шагов</button></p>}
       {!ready && !error && <p role="status">Загружаем шаги…</p>}
       {items.map(item => <div className="subtask-row" key={item.id}>
         {edit?.id === item.id ? <form onSubmit={e => { e.preventDefault(); void write('PATCH', `/${item.id}`, { title: edit.title }); }}><input aria-label="Новое название шага" required maxLength={255} value={edit.title} onChange={e => setEdit({ ...edit, title: e.target.value })}/><button disabled={busy || !edit.title.trim()} type="submit">Сохранить шаг</button><button disabled={busy} type="button" onClick={() => setEdit(null)}>Отмена</button></form> : <>

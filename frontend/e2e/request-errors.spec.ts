@@ -50,3 +50,28 @@ for(const stale of ['success','http-error','network-error']) test(`старый 
   await expect(page.locator('.lesson-card')).toHaveCount(1);
   await expect(page.getByText('Не удалось загрузить расписание.',{exact:false})).toHaveCount(0);
 });
+
+
+test('ошибка закрытого чек-листа не появляется после успешного повторного открытия',async({page})=>{
+  let old:any; let gets=0;
+  await page.route('**/api/**',async route=>{
+    const path=new URL(route.request().url()).pathname; let json:any=[];
+    if(path==='/api/auth/me')json={id:1,username:'tester'};
+    if(path==='/api/tasks')json=[{id:1,title:'Доклад',completed:false,priority:'normal'}];
+    if(path==='/api/tasks/1/subtasks'){
+      if(++gets===1){old=route;return;}
+      json=[{id:1,title:'Собрать источники',completed:false}];
+    }
+    await route.fulfill({json});
+  });
+  await page.goto('/');
+  const toggle=page.getByRole('button',{name:'Шаги задачи: Доклад',exact:true});
+  await toggle.click();await expect.poll(()=>Boolean(old)).toBe(true);
+  await toggle.click();await toggle.click();
+  const checklist=page.getByRole('region',{name:'Чек-лист: Доклад',exact:true});
+  await expect(checklist.getByText('Собрать источники',{exact:true})).toBeVisible();
+  await old.fulfill({status:503,json:{detail:'late failure'}});
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  await expect(checklist.getByRole('alert')).toHaveCount(0);
+  await expect(checklist.getByText('Собрать источники',{exact:true})).toBeVisible();
+});
