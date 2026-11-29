@@ -56,3 +56,22 @@ def test_sample_curriculum_dates_and_account_isolation(raw_client, monkeypatch):
     demo.create_profile(api, 'demo_empty', 'private-demo-password')
     archive = api('/export/study')
     assert all(not rows for rows in archive['data'].values())
+
+
+def test_demo_routines_do_not_invent_progress(raw_client, monkeypatch):
+    from datetime import date
+    monkeypatch.setenv('AUTH_COOKIE_SECURE', 'false')
+    api = adapter(raw_client)
+    demo.create_profile(api, 'demo_routines', 'private-demo-password')
+    day = date.fromisoformat(api('/dashboard')['day'])
+    demo.populate_routines(api, day)
+    assert len(api('/habits')) == 2
+    summary = api('/dashboard')
+    assert summary['habits_today'] == {'total': 2, 'completed': 0}
+    assert all(row['seconds'] == row['sessions'] == 0 for row in summary['focus_week'])
+    archive = api('/export/study')['data']
+    assert archive['habit_days'] == archive['focus_sessions'] == archive['occurrences'] == []
+    template = api('/recurring-tasks')[0]
+    period = {'from_day': day.isoformat(), 'through': day.isoformat()}
+    assert api(f"/recurring-tasks/{template['id']}/generate", period)['created'] == 1
+    assert api(f"/recurring-tasks/{template['id']}/generate", period)['created'] == 0

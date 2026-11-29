@@ -89,6 +89,16 @@ def populate_study(api, day):
             'room': '[Демо] 204', 'teacher': '[Демо] Преподаватель'})
 
 
+
+def populate_routines(api, day):
+    # Targets only: no invented past streak, habit marks or focus sessions.
+    for name, target, unit in [('[Демо] Читать', 10, 'страниц'), ('[Демо] Повторить слова', 5, 'слов')]:
+        api('/habits', {'name': name, 'target': target, 'unit': unit})
+    api('/recurring-tasks', {'title': '[Демо] Подвести итоги дня', 'priority': 'normal',
+        'cadence': 'daily', 'starts_on': day.isoformat(),
+        'ends_on': (day + timedelta(days=7)).isoformat()})
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--url', default='http://localhost:5173')
@@ -105,7 +115,9 @@ def main():
         create_profile(api, args.username, password)
         day = date.fromisoformat(api('/dashboard?tz=Europe/Moscow')['day'])
         populate_study(api, day)
+        populate_routines(api, day)
         api('/auth/logout', {})
+        print('Все [Демо] — синтетические примеры. Отметки привычек и Pomodoro пока пусты.')
         print(f'Создан отдельный профиль: {args.username}. Пароль не выводится.')
     except (DemoError, KeyboardInterrupt, EOFError) as error:
         print(f'Остановлено: {error or "ввод отменён"}')
