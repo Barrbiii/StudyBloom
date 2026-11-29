@@ -27,7 +27,7 @@ test('ошибки события объясняются без потери в�
     if(code===0)await expect(editor.getByRole('alert')).toContainText('соединение');
   }
 });
-test('старый ответ расписания не затирает созданное занятие',async({page})=>{
+for(const stale of ['success','http-error','network-error']) test(`старый ответ расписания ${stale} не затирает новое занятие`,async({page})=>{
   let old:any;let gets=0;
   const lesson={id:1,subject_id:1,weekday:0,starts_at:'09:00',ends_at:'10:00',starts_on:'2026-01-01',ends_on:'2027-12-31',room:'210',teacher:'Волков'};
   await page.route('**/api/**',async route=>{
@@ -44,8 +44,34 @@ test('старый ответ расписания не затирает соз�
   await page.getByRole('button',{name:'Добавить занятие',exact:true}).click();
   await page.getByRole('button',{name:'Сохранить занятие',exact:true}).click();
   await expect(page.locator('.lesson-card')).toHaveCount(1);
-  const delivered=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/lessons'&&r.request().method()==='GET');
-  await old.fulfill({json:[]});await delivered;
+  if(stale==='network-error') await old.abort('failed');
+  else await old.fulfill({status:stale==='http-error'?503:200,json:[]});
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   await expect(page.locator('.lesson-card')).toHaveCount(1);
+  await expect(page.getByText('Не удалось загрузить расписание.',{exact:false})).toHaveCount(0);
+});
+
+
+test('ошибка закрытого чек-листа не появляется после успешного повторного открытия',async({page})=>{
+  let old:any; let gets=0;
+  await page.route('**/api/**',async route=>{
+    const path=new URL(route.request().url()).pathname; let json:any=[];
+    if(path==='/api/auth/me')json={id:1,username:'tester'};
+    if(path==='/api/tasks')json=[{id:1,title:'Доклад',completed:false,priority:'normal'}];
+    if(path==='/api/tasks/1/subtasks'){
+      if(++gets===1){old=route;return;}
+      json=[{id:1,title:'Собрать источники',completed:false}];
+    }
+    await route.fulfill({json});
+  });
+  await page.goto('/');
+  const toggle=page.getByRole('button',{name:'Шаги задачи: Доклад',exact:true});
+  await toggle.click();await expect.poll(()=>Boolean(old)).toBe(true);
+  await toggle.click();await toggle.click();
+  const checklist=page.getByRole('region',{name:'Чек-лист: Доклад',exact:true});
+  await expect(checklist.getByText('Собрать источники',{exact:true})).toBeVisible();
+  await old.fulfill({status:503,json:{detail:'late failure'}});
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  await expect(checklist.getByRole('alert')).toHaveCount(0);
+  await expect(checklist.getByText('Собрать источники',{exact:true})).toBeVisible();
 });
