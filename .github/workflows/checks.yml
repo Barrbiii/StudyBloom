@@ -56,6 +56,7 @@ jobs:
           docker compose up -d --wait
           curl --fail --retry 10 --retry-all-errors --retry-delay 2 http://localhost:5173/api/health
           EXPECTED_ARCH=${{ matrix.arch }} python scripts/verify-platform.py
+          python scripts/defense-preflight.py > defense-preflight-${{ matrix.arch }}.json
           STUDYBLOOM_SMOKE=1 python scripts/verify-compose.py
           limited=false
           for attempt in $(seq 1 12); do
@@ -99,6 +100,12 @@ jobs:
         run: STUDYBLOOM_TEST_RESTORE=1 python scripts/verify-restore.py
       - name: Проверить потерю БД и восстановление готовности
         run: STUDYBLOOM_TEST_READINESS=1 python scripts/verify-readiness.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: defense-preflight-${{ matrix.arch }}
+          path: defense-preflight-${{ matrix.arch }}.json
+          retention-days: 14
       - name: Остановить тестовые контейнеры
         if: always()
         run: docker compose down

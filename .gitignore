@@ -30,3 +30,5 @@ test-results-live/
 backups/
 
 frontend/test-results-demo/
+
+defense-preflight-*.json

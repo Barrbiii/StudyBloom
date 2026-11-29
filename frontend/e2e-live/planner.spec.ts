@@ -2,6 +2,15 @@ import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 test('реальный Docker: аккаунты, занятия, привычки, Pomodoro и подзадачи', async ({ page }, info) => {
+  page.on('response',response=>{
+    const path=new URL(response.url()).pathname;
+    if(path.startsWith('/api/')&&response.status()>=400)
+      console.log('API status:',response.request().method(),path,response.status());
+  });
+  page.on('requestfailed',request=>{
+    const path=new URL(request.url()).pathname;
+    if(path.startsWith('/api/')) console.log('API network failure:',request.method(),path);
+  });
   const password = `Live-${randomUUID()}`;
   const username = `live_${Date.now()}_${randomUUID().slice(0, 8)}`;
   await page.goto('/');
