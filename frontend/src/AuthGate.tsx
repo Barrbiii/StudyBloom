@@ -35,6 +35,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       if (register) {
         const response = await send('register');
         if (!response.ok) { setError(response.status === 409 ? 'Этот логин уже занят.' : 'Не удалось зарегистрироваться. Проверь логин и пароль.'); return; }
+        // Registration is confirmed. A failed login must retry login, not registration.
+        setRegister(false);
       }
       const response = await send('login');
       if (!response.ok) { setError(response.status === 429 ? 'Слишком много попыток. Подожди минуту и повтори.' : 'Не удалось войти. Проверь логин и пароль.'); return; }
