@@ -1,3 +1,4 @@
+import { russianPlural } from './russianPlural';
 import React from 'react';
 import { focusCsv } from './focusCsv';
 import { apiFetch } from './api';
@@ -65,7 +66,7 @@ export function Insights() {
       <div className="insight-columns"><div><h3>Занятия сегодня</h3>{!data.lessons_today.length && <p className="note">Сегодня занятий нет.</p>}<ul className="agenda-list">{data.lessons_today.map(l => <li key={l.id}><time>{l.starts_at.slice(0,5)}–{l.ends_at.slice(0,5)}</time><strong>{l.subject}</strong><small>{l.room} {l.teacher}</small></li>)}</ul><a href="#timetable">Открыть расписание ↗</a></div>
       <div><h3>Ближайшие дедлайны</h3>{!data.upcoming_deadlines.length && <p className="note">Нет предстоящих дедлайнов.</p>}<ul className="agenda-list">{data.upcoming_deadlines.map(d => <li key={d.id}><time>{parseDate(d.due_date).toLocaleDateString('ru-RU')}</time><strong>{d.title}</strong></li>)}</ul><a href="#calendar">Открыть календарь ↗</a></div></div>
       <button type="button" disabled={busy||!data.focus_week.length} onClick={exportFocus}>Экспорт периода в CSV</button>
-      <figure className="focus-chart"><figcaption><h3>Концентрация за период</h3><p>{minutes} минут завершённой концентрации</p></figcaption>
+      <figure className="focus-chart"><figcaption><h3>Концентрация за период</h3><p>{minutes} {russianPlural(minutes,['минута','минуты','минут'])} завершённой концентрации</p></figcaption>
         <p className="note">{data.focus_week[0]?.day} — {data.focus_week[data.focus_week.length-1]?.day}</p>
         <div className="chart-scroll"><div style={{gridTemplateColumns:`repeat(${data.focus_week.length}, minmax(42px, 1fr))`}} className="chart-bars" role="img" aria-label={`Концентрация по дням, всего ${minutes} минут. Точные значения в таблице ниже.`}>{data.focus_week.map(row => <div className="chart-day" key={row.day}><span className="chart-number">{row.seconds / 60}</span><div className="chart-track"><span style={{ height: `${row.seconds / max * 100}%` }} /></div><time dateTime={row.day}>{parseDate(row.day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}</time></div>)}</div></div>
         <details><summary>Точные значения графика</summary><div className="chart-table"><table><thead><tr><th>Дата</th><th>Минуты</th><th>Сессии</th></tr></thead><tbody>{data.focus_week.map(row => <tr key={row.day}><td>{row.day}</td><td>{row.seconds / 60}</td><td>{row.sessions}</td></tr>)}</tbody></table></div></details>

@@ -1,3 +1,4 @@
+import { russianPlural } from './russianPlural';
 import React from 'react';
 import { apiFetch } from './api';
 import { clockLabel, Focus, remaining } from './focusClock';
@@ -60,7 +61,7 @@ export function Pomodoro() {
       </>}
     </div>
     <p className="note">По окончании нажми «Сохранить завершённую сессию». В статистику входят только завершённые сессии концентрации.</p>
-    {ready && <div className="focus-totals"><span><strong>{stats.completed_sessions || 0}</strong> завершённых сессий</span><span><strong>{Math.floor((stats.focus_seconds || 0) / 60)}</strong> минут концентрации</span></div>}
+    {ready && <div className="focus-totals"><span><strong>{stats.completed_sessions || 0}</strong> {russianPlural(stats.completed_sessions || 0,['завершённая сессия','завершённые сессии','завершённых сессий'])}</span><span><strong>{Math.floor((stats.focus_seconds || 0) / 60)}</strong> {russianPlural(Math.floor((stats.focus_seconds || 0) / 60),['минута','минуты','минут'])} концентрации</span></div>}
     <h3>История сессий</h3><p className="note">Последние 100 сессий. Время в часовом поясе устройства.</p>
     <ol className="focus-history">{history.map(item => <li key={item.id}><strong>{item.mode === 'focus' ? 'Концентрация' : 'Перерыв'}</strong><span>{clockLabel(item.elapsed_seconds)} · {item.state === 'completed' ? 'завершена' : 'отменена'}</span><time>{new Date(item.finished_at || item.created_at).toLocaleString('ru-RU')}</time></li>)}</ol>
     {ready && history.length === 0 && <p className="note">Твоя первая сессия ещё впереди.</p>}

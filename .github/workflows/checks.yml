@@ -84,6 +84,17 @@ jobs:
         run: |
           docker compose restart frontend
           STUDYBLOOM_TEST_DEMO=1 python scripts/verify-demo.py
+      - name: Проверить демопрофиль в браузере на телефоне
+        run: |
+          docker compose restart frontend
+          cd frontend
+          npm run test:demo
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo-browser-screenshots-${{ matrix.arch }}
+          path: frontend/test-results-demo/
+          retention-days: 14
       - name: Проверить восстановление приватной резервной копии
         run: STUDYBLOOM_TEST_RESTORE=1 python scripts/verify-restore.py
       - name: Проверить потерю БД и восстановление готовности
