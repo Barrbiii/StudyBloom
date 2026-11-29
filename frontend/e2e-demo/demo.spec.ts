@@ -41,7 +41,7 @@ test('CLI-демопрофиль: реальные примеры и мобил�
   await expect(finish).toBeVisible({timeout:70000});
   await finish.click();
   await expect(page.locator('.focus-history li')).toHaveCount(1);
-  await expect(overview).toContainText('1 минут завершённой концентрации');
+  await expect(overview).toContainText('1 минута завершённой концентрации');
   const sessions=await page.request.get('/api/pomodoro/history');
   const history=await sessions.json();
   expect(history).toHaveLength(1);expect(history[0].state).toBe('completed');
@@ -49,5 +49,5 @@ test('CLI-демопрофиль: реальные примеры и мобил�
   await page.screenshot({path:info.outputPath('demo-real-focus.png')});
   await page.reload();
   await expect(page.locator('.task')).toHaveCount(3);
-  await expect(page.getByRole('region',{name:'Обзор и аналитика',exact:true})).toContainText('1 минут завершённой концентрации');
+  await expect(page.getByRole('region',{name:'Обзор и аналитика',exact:true})).toContainText('1 минута завершённой концентрации');
 });
