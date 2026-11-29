@@ -113,3 +113,9 @@ main{min-width:0;padding:29px clamp(22px,4vw,60px) 0}.page-header{display:flex;j
 
 .personal-export { margin-top:1.5rem;background:linear-gradient(135deg,#fffaf3,#edf0e3); }
 .personal-export>p { max-width:70ch;line-height:1.7; }
+
+/* Keep lesson titles readable rather than splitting every word into narrow fragments. */
+.calendar-grid { min-width:840px; }
+.calendar-scroll-hint { line-height:1.6; }
+.calendar-scroll:focus-visible { outline:3px solid #823e5b;outline-offset:3px; }
+@media(forced-colors:active) { .calendar-scroll:focus-visible { outline:3px solid Highlight; } }

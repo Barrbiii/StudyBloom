@@ -72,7 +72,8 @@ export function Calendar({ subjects, deadlines, onSaved }: Props) {
       </select>
     </div>
     <p className="note">Выбери дедлайн или событие для изменения. Занятие откроет редактор недельного шаблона: изменения затронут все повторения.</p>
-    <div className="calendar-scroll"><div className={`calendar-grid ${mode}`}>
+    <p className="note calendar-scroll-hint" id="calendar-scroll-help">Если все 7 дней не помещаются, листай календарь по горизонтали. С клавиатуры: фокус на сетке и стрелки ← →.</p>
+    <div className="calendar-scroll" role="region" aria-label="Прокручиваемая сетка календаря" aria-describedby="calendar-scroll-help" tabIndex={0}><div className={`calendar-grid ${mode}`}>
       {weekdays.map(day => <div key={day} className="weekday">{day}</div>)}
       {days.map(day => {
         const key = dateKey(day);
