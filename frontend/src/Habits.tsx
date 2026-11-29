@@ -25,13 +25,18 @@ export function Habits() {
   const loadToken = React.useRef(0);
   async function load() {
     const token = ++loadToken.current;
-    const r = await apiFetch(`/api/habits?day=${day}&tz=${encodeURIComponent(zone)}`);
-    if (!r.ok) throw Error();
-    const data: Habit[] = await r.json();
-    if (token !== loadToken.current) return;
-    setItems(data); setValues(Object.fromEntries(data.map(h => [h.id, String(h.value)]))); setReady(true);
+    try {
+      const r = await apiFetch(`/api/habits?day=${day}&tz=${encodeURIComponent(zone)}`);
+      if (!r.ok) throw Error();
+      const data: Habit[] = await r.json();
+      if (token !== loadToken.current) return;
+      setItems(data); setValues(Object.fromEntries(data.map(h => [h.id, String(h.value)]))); setReady(true); setError('');
+    } catch(error) {
+      if(token!==loadToken.current) return;
+      setError('Не удалось загрузить привычки. Проверь дату и соединение.'); throw error;
+    }
   }
-  React.useEffect(() => { setReady(false); setError(''); setHistory(null); void load().catch(() => setError('Не удалось загрузить привычки. Проверь дату и соединение.')); return () => { loadToken.current++; }; }, [day]);
+  React.useEffect(() => { setReady(false); setError(''); setHistory(null); void load().catch(() => {}); return () => { loadToken.current++; }; }, [day]);
   async function write(path: string, method: string, data: object) {
     const r = await apiFetch(`/api/habits${path}`, { method, headers: { 'Content-Type': 'application/json', ...(method==='POST'?intent.current.headers('/api/habits'+path,JSON.stringify(data)): {}) }, body: JSON.stringify(data) });
     await requireOk(r,'Не удалось сохранить привычку.');
@@ -69,7 +74,7 @@ export function Habits() {
       <button type="button" disabled={busy} onClick={() => beginDraft({ name: '', target: 1, unit: 'раз', archived: false })}>Добавить привычку</button>
       <label className="archive-toggle"><input type="checkbox" checked={archived} onChange={e => setArchived(e.target.checked)} />Показать архив</label>
     </div>
-    {error && <p role="alert">{error} <button type="button" disabled={busy} onClick={() => { setError(''); void load().catch(() => setError('Сервер недоступен.')); }}>Повторить загрузку привычек</button></p>}
+    {error && <p role="alert">{error} <button type="button" disabled={busy} onClick={() => { setError(''); void load().catch(() => {}); }}>Повторить загрузку привычек</button></p>}
     {draft && <form ref={editor.ref as React.Ref<HTMLFormElement>} onKeyDown={editor.onKeyDown} className="habit-form" aria-label="Редактор привычки" aria-busy={busy} onSubmit={save}>
       <label>Название привычки<input required maxLength={120} value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
       <label>Ежедневная цель<input type="number" required min={1} max={10000} step={1} value={draft.target} onChange={e => setDraft({ ...draft, target: Number(e.target.value) })} /></label>
