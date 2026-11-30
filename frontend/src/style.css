@@ -119,3 +119,9 @@ main{min-width:0;padding:29px clamp(22px,4vw,60px) 0}.page-header{display:flex;j
 .calendar-scroll-hint { line-height:1.6; }
 .calendar-scroll:focus-visible { outline:3px solid #823e5b;outline-offset:3px; }
 @media(forced-colors:active) { .calendar-scroll:focus-visible { outline:3px solid Highlight; } }
+
+/* User-entered names/units can be long unbroken strings within the API limits. */
+.habit-card,.habit-grid { min-width:0; }
+.habit-card h3,.habit-history h3,.habit-mark label,.habit-goal { overflow-wrap:anywhere; }
+.habit-mark input { max-width:100%; }
+.error-banner button { max-width:100%;white-space:normal; }
