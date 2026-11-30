@@ -12,8 +12,20 @@ export function RecurringTasks({ onGenerated }: { onGenerated: () => Promise<voi
   const [priority,setPriority]=React.useState('normal'); const [from,setFrom]=React.useState(dateKey(new Date()));
   const [through,setThrough]=React.useState(dateKey(addDays(new Date(),6)));
   const [busy,setBusy]=React.useState(false); const [error,setError]=React.useState(''); const [notice,setNotice]=React.useState('');
-  async function load() { const r=await apiFetch('/api/recurring-tasks'); if(!r.ok) throw Error(); setItems(await r.json()); }
-  React.useEffect(()=>{void load().catch(()=>setError('Не удалось загрузить повторения.'));},[]);
+  const loadToken=React.useRef(0);
+  const [loadError,setLoadError]=React.useState('');
+  async function load() {
+    const token=++loadToken.current;
+    try {
+      const r=await apiFetch('/api/recurring-tasks');if(!r.ok)throw Error();
+      const data:Template[]=await r.json();
+      if(token===loadToken.current){setItems(data);setLoadError('');}
+    } catch(error) {
+      if(token!==loadToken.current)return;
+      setLoadError('Не удалось загрузить повторения.');throw error;
+    }
+  }
+  React.useEffect(()=>{void load().catch(()=>{});return()=>{loadToken.current++;};},[]);
   async function write(path: string, method: string, data: object) {
     const r=await apiFetch('/api/recurring-tasks'+path,{method,headers:{'Content-Type':'application/json',...(method==='POST'&&path===''?intent.current.headers('/api/recurring-tasks',JSON.stringify(data)): {})},body:JSON.stringify(data)});
     if(!r.ok) throw Error(); return r.json();
@@ -34,7 +46,8 @@ export function RecurringTasks({ onGenerated }: { onGenerated: () => Promise<voi
   }
   return <section id="recurring" className="panel recurring" aria-label="Повторяющиеся задачи"><p className="card-kicker">СПОКОЙНЫЙ УЧЕБНЫЙ РИТМ</p><h2>Повторять — значит расти</h2>
     <p className="note">Создай шаблон, затем явно добавь задачи на выбранные даты. Фонового создания нет. Дата повторения появится в названии задачи.</p>
-    {error&&<p role="alert">{error} <button type="button" disabled={busy} onClick={()=>{setError('');void load().catch(()=>setError('Сервер недоступен.'));}}>Повторить загрузку повторений</button></p>}
+    {error&&<p role="alert">{error}</p>}
+    {loadError&&<p role="alert">{loadError} <button type="button" disabled={busy} onClick={()=>void load().catch(()=>{})}>Повторить загрузку повторений</button></p>}
     {notice&&<p role="status">{notice}</p>}
     <form className="repeat-form" onSubmit={create}>
       <label>Название повторения<input required maxLength={230} value={title} onChange={e=>setTitle(e.target.value)}/></label>
