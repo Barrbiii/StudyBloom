@@ -5,7 +5,7 @@ async function setup(page:any){
     const url=new URL(route.request().url());let json:any=[];
     if(url.pathname==='/api/auth/me')json={id:1,username:'tester'};
     if(url.pathname==='/api/habits')json=['Читать','Повторять'].map((name,i)=>({id:i+1,name,target:1,unit:'раз',archived:false,value:0,day_target:1,completed:false,current_streak:0,best_streak:0,completed_days:0}));
-    if(url.pathname.endsWith('/history')){held.push(route);return;}
+    if(url.pathname.startsWith('/api/habits/')&&url.pathname.endsWith('/history')){held.push(route);return;}
     await route.fulfill({json});
   });
   await page.goto('/#habits');await expect(page.locator('.habit-card')).toHaveCount(2);
