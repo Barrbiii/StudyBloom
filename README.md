@@ -34,6 +34,7 @@ docker compose up --build -d
 [клавиатура и ошибки](docs/ACCESSIBILITY.md), [backup PostgreSQL](docs/BACKUP.md).
 
 План и фактический прогресс: [PROJECT_STATUS.md](PROJECT_STATUS.md).
+[Матрица требований и доказательства готовности](docs/ACCEPTANCE.md).
 Инструкция Linux: [docs/LINUX_DEMO.md](docs/LINUX_DEMO.md).
 [Отдельный демопрофиль и сценарий защиты](docs/DEFENSE.md):
 `python3 scripts/create-demo.py` в запущенной Linux VM.
