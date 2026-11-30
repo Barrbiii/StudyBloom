@@ -39,39 +39,36 @@ function App() {
   const [error, setError] = React.useState('');
   const [loading, setLoading] = React.useState(true);
 
+  const [taskLoadError,setTaskLoadError]=React.useState('');
+  const [studyLoadError,setStudyLoadError]=React.useState('');
+  const taskLoadToken=React.useRef(0),studyLoadToken=React.useRef(0);
   async function loadTasks() {
+    const token=++taskLoadToken.current;
     try {
-      const response = await apiFetch(API);
-      if (!response.ok) throw new Error('Не удалось загрузить задачи');
-      setTasks(await response.json());
-      setError('');
-    } catch {
-      setError('Не удалось подключиться к серверу задач.');
-    } finally {
-      setLoading(false);
-    }
+      const response=await apiFetch(API);if(!response.ok)throw Error();
+      const data:Task[]=await response.json();
+      if(token===taskLoadToken.current){setTasks(data);setTaskLoadError('');}
+    }catch{if(token===taskLoadToken.current)setTaskLoadError('Не удалось подключиться к серверу задач.');}
+    finally{if(token===taskLoadToken.current)setLoading(false);}
   }
-
   async function loadStudy() {
+    const token=++studyLoadToken.current;
     try {
-      const [subjectsResponse, deadlinesResponse] = await Promise.all([
-        apiFetch('/api/subjects'), apiFetch('/api/deadlines'),
-      ]);
-      if (!subjectsResponse.ok || !deadlinesResponse.ok) throw new Error();
-      const nextSubjects: Subject[] = await subjectsResponse.json();
-      setSubjects(nextSubjects);
-      setDeadlines(await deadlinesResponse.json());
-      setSelectedSubject(current => current || String(nextSubjects[0]?.id || ''));
-    } catch {
-      setError('Не удалось загрузить предметы и дедлайны.');
-    }
+      const responses=await Promise.all([apiFetch('/api/subjects'),apiFetch('/api/deadlines')]);
+      if(responses.some(r=>!r.ok))throw Error();
+      const nextSubjects:Subject[]=await responses[0].json();
+      const nextDeadlines:Deadline[]=await responses[1].json();
+      if(token!==studyLoadToken.current)return;
+      setSubjects(nextSubjects);setDeadlines(nextDeadlines);setStudyLoadError('');
+      setSelectedSubject(current=>nextSubjects.some(s=>String(s.id)===current)?current:String(nextSubjects[0]?.id||''));
+    }catch{if(token===studyLoadToken.current)setStudyLoadError('Не удалось загрузить предметы и дедлайны.');}
   }
-
-  React.useEffect(() => { void loadTasks(); void loadStudy(); }, []);
+  React.useEffect(()=>{void loadTasks();void loadStudy();return()=>{taskLoadToken.current++;studyLoadToken.current++;};},[]);
 
   async function addSubject(event: React.FormEvent) {
     event.preventDefault();
     if (!subjectDraft.trim()) return;
+    setError('');
     try {
       const response = await apiFetch('/api/subjects', {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...subjectIntent.current.headers('/api/subjects',JSON.stringify({name:subjectDraft.trim()})) },
@@ -87,6 +84,7 @@ function App() {
   async function addDeadline(event: React.FormEvent) {
     event.preventDefault();
     if (!deadlineDraft.trim() || !deadlineDate || !selectedSubject) return;
+    setError('');
     try {
       const response = await apiFetch('/api/deadlines', {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...deadlineIntent.current.headers('/api/deadlines',JSON.stringify({title:deadlineDraft.trim(),due_date:deadlineDate,subject_id:Number(selectedSubject)})) },
@@ -104,6 +102,7 @@ function App() {
   }
 
   async function deleteDeadline(id: number) {
+    setError('');
     try {
       const response = await apiFetch(`/api/deadlines/${id}`, { method: 'DELETE' });
       if (!response.ok) throw new Error();
@@ -115,6 +114,7 @@ function App() {
     event.preventDefault();
     const title = draft.trim();
     if (!title) return;
+    setError('');
     try {
       const response = await apiFetch(API, {
         method: 'POST',
@@ -131,6 +131,7 @@ function App() {
   }
 
   async function toggleTask(task: Task) {
+    setError('');
     try {
       const response = await apiFetch(`${API}/${task.id}`, {
         method: 'PATCH',
@@ -145,6 +146,7 @@ function App() {
   }
 
   async function removeTask(task: Task) {
+    setError('');
     try {
       const response = await apiFetch(`${API}/${task.id}`, { method: 'DELETE' });
       if (response.status === 409) { setError('Сначала удали шаги задачи: чек-лист сохранён.'); return; }
@@ -156,6 +158,7 @@ function App() {
   }
 
   async function changePriority(task: Task, priority: string) {
+    setError('');
     try {
       const response = await apiFetch(`${API}/${task.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ priority }) });
       if (!response.ok) throw Error();
@@ -203,14 +206,16 @@ function App() {
         <div className="hero-art" aria-hidden="true"><span className="art-caption">a little progress, every day</span><FlowerSprig /><span className="art-star">✧</span><span className="art-heart">♡</span></div>
       </section>
       {error && <p role="alert" className="error-banner">{error}</p>}
+      {taskLoadError && <p role="alert" className="error-banner">{taskLoadError} <button type="button" onClick={()=>void loadTasks()}>Повторить загрузку задач</button></p>}
+      {studyLoadError && <p role="alert" className="error-banner">{studyLoadError} <button type="button" onClick={()=>void loadStudy()}>Повторить загрузку предметов и дедлайнов</button></p>}
       <section className="overview-grid" aria-label="Обзор планов">
-        <article className="overview-card"><span className="card-kicker">МАЛЕНЬКИЕ ПОБЕДЫ</span><div className="stat-value">{loading ? '…' : `${completed} / ${tasks.length}`}<span>задач выполнено</span></div><div className="progress-track" role="progressbar" aria-label="Выполненные задачи" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ width: `${progress}%` }} /></div><p>{tasks.length ? 'Каждая галочка — ещё один шаг вперёд.' : 'Всё начинается с первой маленькой задачи.'}</p></article>
-        <article className="overview-card next-deadline"><span className="card-kicker">НА ГОРИЗОНТЕ</span><h2>{nearest?.title || 'Место для новых планов'}</h2><p>{nearest ? `${subjects.find(subject => subject.id === nearest.subject_id)?.name || 'Предмет'} · ${parseDate(nearest.due_date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}` : 'Добавь дедлайн — мы сохраним его в календаре.'}</p><a href="#deadlines">{nearest ? 'Открыть дедлайны' : 'Добавить дедлайн'} <span aria-hidden="true">↗</span></a></article>
+        <article className="overview-card"><span className="card-kicker">МАЛЕНЬКИЕ ПОБЕДЫ</span><div className="stat-value">{loading ? '…' : taskLoadError ? 'Нет данных' : `${completed} / ${tasks.length}`}<span>задач выполнено</span></div>{!loading&&!taskLoadError&&<div className="progress-track" role="progressbar" aria-label="Выполненные задачи" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ width: `${progress}%` }} /></div>}<p>{taskLoadError ? 'Повтори загрузку, чтобы увидеть прогресс.' : tasks.length ? 'Каждая галочка — ещё один шаг вперёд.' : 'Всё начинается с первой маленькой задачи.'}</p></article>
+        <article className="overview-card next-deadline"><span className="card-kicker">НА ГОРИЗОНТЕ</span><h2>{studyLoadError ? 'Дедлайны недоступны' : nearest?.title || 'Место для новых планов'}</h2><p>{studyLoadError ? 'Повтори загрузку предметов и дедлайнов.' : nearest ? `${subjects.find(subject => subject.id === nearest.subject_id)?.name || 'Предмет'} · ${parseDate(nearest.due_date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}` : 'Добавь дедлайн — мы сохраним его в календаре.'}</p><a href="#deadlines">{nearest ? 'Открыть дедлайны' : 'Добавить дедлайн'} <span aria-hidden="true">↗</span></a></article>
       </section>
       <Insights />
       <div className="planner-grid">
     <section className="panel tasks-panel" id="tasks">
-      <div className="panel-heading"><div><p className="card-kicker">ШАГ ЗА ШАГОМ</p><h2>Мои задачи</h2></div><span className="count-badge">{tasks.length}</span></div>
+      <div className="panel-heading"><div><p className="card-kicker">ШАГ ЗА ШАГОМ</p><h2>Мои задачи</h2></div><span className="count-badge">{taskLoadError ? '—' : tasks.length}</span></div>
       <div className="task-filters">
         <input type="search" aria-label="Поиск задач" placeholder="Найти задачу…" value={search} onChange={e => setSearch(e.target.value)} />
         <select aria-label="Статус задач" value={statusFilter} onChange={e => setStatusFilter(e.target.value as TaskFilter)}><option value="all">Все задачи</option><option value="active">Активные</option><option value="completed">Выполненные</option></select>
@@ -225,8 +230,8 @@ function App() {
         <button type="submit">Добавить +</button>
       </form>
       {loading && <p className="note">Загружаем задачи...</p>}
-      {!loading && tasks.length === 0 && <p className="note">Пока нет задач. Добавь первую 🌸</p>}
-      {!loading && tasks.length > 0 && visibleTasks.length === 0 && <p className="note">Нет задач по выбранным условиям.</p>}
+      {!loading && !taskLoadError && tasks.length === 0 && <p className="note">Пока нет задач. Добавь первую 🌸</p>}
+      {!loading && !taskLoadError && tasks.length > 0 && visibleTasks.length === 0 && <p className="note">Нет задач по выбранным условиям.</p>}
       {visibleTasks.map(task => <div key={task.id} className={task.completed ? 'task done' : 'task'}>
         <label>
           <input type="checkbox" checked={task.completed} onChange={() => void toggleTask(task)} />
@@ -249,7 +254,7 @@ function App() {
           <span className="subject-dot" style={{ background: subject.color }} />{subject.name}
         </span>)}
       </div>
-      {subjects.length === 0 && <p className="note">Добавь предмет, чтобы назначать дедлайны.</p>}
+      {!studyLoadError && subjects.length === 0 && <p className="note">Добавь предмет, чтобы назначать дедлайны.</p>}
     </section>
     <section className="panel deadlines-panel" id="deadlines">
       <p className="card-kicker">ВСЕМУ СВОЁ ВРЕМЯ</p><h2>Дедлайны</h2>
@@ -266,7 +271,7 @@ function App() {
         <span><strong>{deadline.title}</strong><small>{subjects.find(s => s.id === deadline.subject_id)?.name || 'Предмет удалён'} · {parseDate(deadline.due_date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}</small></span>
         <button type="button" className="delete-task" aria-label={`Удалить дедлайн: ${deadline.title}`} onClick={() => void deleteDeadline(deadline.id)}>×</button>
       </div>)}
-      {deadlines.length === 0 && <p className="note">Пока нет дедлайнов. Можно выдохнуть 🌷</p>}
+      {!studyLoadError && deadlines.length === 0 && <p className="note">Пока нет дедлайнов. Можно выдохнуть 🌷</p>}
     </section>
     </div>
     <RecurringTasks onGenerated={loadTasks} />
