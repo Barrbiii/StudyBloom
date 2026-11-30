@@ -17,7 +17,10 @@ export function Habits() {
   const [busy, setBusy] = React.useState(false);
   const [ready, setReady] = React.useState(false);
   const [error, setError] = React.useState('');
-  const [history, setHistory] = React.useState<{ name: string; rows: Day[] } | null>(null);
+  const [history, setHistory] = React.useState<{ id: number; name: string; rows: Day[] | null; error: string } | null>(null);
+  const historyToken = React.useRef(0);
+  function closeHistory(){ historyToken.current++; setHistory(null); }
+  const historyEditor = useEditorFocus(history?.id ?? null, closeHistory);
   const [values, setValues] = React.useState<Record<number, string>>({});
   function closeDraft(){intent.current.reset();setDraft(null);setError('');}
   function beginDraft(value: Draft){intent.current.reset();setError('');setDraft(value);}
@@ -36,36 +39,44 @@ export function Habits() {
       setError('Не удалось загрузить привычки. Проверь дату и соединение.'); throw error;
     }
   }
-  React.useEffect(() => { setReady(false); setError(''); setHistory(null); void load().catch(() => {}); return () => { loadToken.current++; }; }, [day]);
+  React.useEffect(() => { setReady(false); setError(''); closeHistory(); void load().catch(() => {}); return () => { loadToken.current++; historyToken.current++; }; }, [day]);
+  React.useEffect(() => { closeHistory(); }, [archived]);
   async function write(path: string, method: string, data: object) {
     const r = await apiFetch(`/api/habits${path}`, { method, headers: { 'Content-Type': 'application/json', ...(method==='POST'?intent.current.headers('/api/habits'+path,JSON.stringify(data)): {}) }, body: JSON.stringify(data) });
     await requireOk(r,'Не удалось сохранить привычку.');
   }
   async function save(e: React.FormEvent) {
     e.preventDefault(); if (!draft || busy) return;
-    setBusy(true); setError('');
+    setBusy(true); setError(''); closeHistory();
     try { await write(draft.id ? `/${draft.id}` : '', draft.id ? 'PUT' : 'POST', draft); await load(); intent.current.reset(); setDraft(null); }
     catch (error) { setError(friendlyError(error,'Не удалось сохранить привычку. Проверь название и цель.')); }
     finally { setBusy(false); }
   }
   async function mark(item: Habit, value: number) {
     if (busy) return;
-    setBusy(true); setError('');
-    try { await write(`/${item.id}/days/${day}?tz=${encodeURIComponent(zone)}`, 'PUT', { value }); await load(); setHistory(null); }
+    setBusy(true); setError(''); closeHistory();
+    try { await write(`/${item.id}/days/${day}?tz=${encodeURIComponent(zone)}`, 'PUT', { value }); await load(); }
     catch (error) { setError(friendlyError(error,'Не удалось сохранить отметку. Проверь дату и результат.')); }
     finally { setBusy(false); }
   }
   async function archive(item: Habit) {
     if (busy || !window.confirm(item.archived ? 'Вернуть привычку из архива?' : 'Убрать привычку в архив? История сохранится.')) return;
-    setBusy(true); setError('');
-    try { await write(`/${item.id}`, 'PUT', { ...item, archived: !item.archived }); await load(); setHistory(null); }
+    setBusy(true); setError(''); closeHistory();
+    try { await write(`/${item.id}`, 'PUT', { ...item, archived: !item.archived }); await load(); }
     catch { setError('Не удалось изменить архив.'); }
     finally { setBusy(false); }
   }
-  async function openHistory(item: Habit) {
-    setError(''); setHistory(null);
-    try { const r = await apiFetch(`/api/habits/${item.id}/history?days=30&tz=${encodeURIComponent(zone)}`); if (!r.ok) throw Error(); setHistory({ name: item.name, rows: await r.json() }); }
-    catch { setError('Не удалось загрузить историю.'); }
+  async function openHistory(item: Pick<Habit, 'id' | 'name'>) {
+    const token=++historyToken.current;
+    setHistory({ id:item.id, name:item.name, rows:null, error:'' });
+    try {
+      const r = await apiFetch(`/api/habits/${item.id}/history?days=30&tz=${encodeURIComponent(zone)}`);
+      if (!r.ok) throw Error();
+      const rows: Day[]=await r.json();
+      if(token===historyToken.current) setHistory({id:item.id,name:item.name,rows,error:''});
+    } catch {
+      if(token===historyToken.current) setHistory({id:item.id,name:item.name,rows:null,error:'Не удалось загрузить историю.'});
+    }
   }
   return <section className="panel habits" id="habits" aria-label="Привычки и цели">
     <p className="card-kicker">РАСТИ ПО ЧУТЬ-ЧУТЬ</p><h2>Мои маленькие ритуалы</h2>
@@ -93,6 +104,12 @@ export function Habits() {
       <div className="habit-actions"><button type="button" disabled={busy} onClick={() => beginDraft(item)}>Изменить привычку</button><button type="button" disabled={busy} onClick={() => void archive(item)}>{item.archived ? 'Вернуть из архива' : 'В архив'}</button><button type="button" disabled={busy} onClick={() => void openHistory(item)}>История привычки</button></div>
     </article>)}</div>}
     {ready && !items.some(h => h.archived === archived) && <p className="note">{archived ? 'Архив пуст.' : 'Добавь первый ритуал — даже маленькая цель имеет значение.'}</p>}
-    {history && <div className="habit-history" role="region" aria-label="История привычки"><h3>{history.name}: последние 30 дней</h3><button type="button" onClick={() => setHistory(null)}>Закрыть историю</button><ul>{history.rows.map(row => <li key={row.day}><time>{row.day}</time> · {row.value} / {row.target} {row.completed ? '✓' : '—'}</li>)}</ul>{!history.rows.length && <p className="note">Отметок за этот период нет.</p>}</div>}
+    {history && <div ref={historyEditor.ref as React.Ref<HTMLDivElement>} onKeyDown={historyEditor.onKeyDown} className="habit-history" role="region" aria-label="История привычки" aria-busy={history.rows===null&&!history.error}>
+      <h3>{history.name}: последние 30 дней</h3><button type="button" onClick={closeHistory}>Закрыть историю</button>
+      {history.error ? <p role="alert">{history.error} <button type="button" onClick={()=>void openHistory(history)}>Повторить загрузку истории</button></p> : history.rows===null ? <p role="status">Загружаем историю…</p> : <>
+        <ul>{history.rows.map(row => <li key={row.day}><time>{row.day}</time> · {row.value} / {row.target} {row.completed ? '✓' : '—'}</li>)}</ul>
+        {!history.rows.length && <p className="note">Отметок за этот период нет.</p>}
+      </>}
+    </div>}
   </section>;
 }
