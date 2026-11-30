@@ -56,7 +56,8 @@ function App() {
     try {
       const responses=await Promise.all([apiFetch('/api/subjects'),apiFetch('/api/deadlines')]);
       if(responses.some(r=>!r.ok))throw Error();
-      const [nextSubjects,nextDeadlines]:[Subject[],Deadline[]]=await Promise.all(responses.map(r=>r.json()));
+      const nextSubjects:Subject[]=await responses[0].json();
+      const nextDeadlines:Deadline[]=await responses[1].json();
       if(token!==studyLoadToken.current)return;
       setSubjects(nextSubjects);setDeadlines(nextDeadlines);setStudyLoadError('');
       setSelectedSubject(current=>nextSubjects.some(s=>String(s.id)===current)?current:String(nextSubjects[0]?.id||''));
@@ -208,13 +209,13 @@ function App() {
       {taskLoadError && <p role="alert" className="error-banner">{taskLoadError} <button type="button" onClick={()=>void loadTasks()}>Повторить загрузку задач</button></p>}
       {studyLoadError && <p role="alert" className="error-banner">{studyLoadError} <button type="button" onClick={()=>void loadStudy()}>Повторить загрузку предметов и дедлайнов</button></p>}
       <section className="overview-grid" aria-label="Обзор планов">
-        <article className="overview-card"><span className="card-kicker">МАЛЕНЬКИЕ ПОБЕДЫ</span><div className="stat-value">{loading ? '…' : taskLoadError ? 'Нет данных' : `${completed} / ${tasks.length}`}<span>задач выполнено</span></div>{!loading&&!taskLoadError&&<div className="progress-track" role="progressbar" aria-label="Выполненные задачи" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ width: `${progress}%` }} /></div>}<p>{tasks.length ? 'Каждая галочка — ещё один шаг вперёд.' : 'Всё начинается с первой маленькой задачи.'}</p></article>
-        <article className="overview-card next-deadline"><span className="card-kicker">НА ГОРИЗОНТЕ</span><h2>{nearest?.title || 'Место для новых планов'}</h2><p>{nearest ? `${subjects.find(subject => subject.id === nearest.subject_id)?.name || 'Предмет'} · ${parseDate(nearest.due_date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}` : 'Добавь дедлайн — мы сохраним его в календаре.'}</p><a href="#deadlines">{nearest ? 'Открыть дедлайны' : 'Добавить дедлайн'} <span aria-hidden="true">↗</span></a></article>
+        <article className="overview-card"><span className="card-kicker">МАЛЕНЬКИЕ ПОБЕДЫ</span><div className="stat-value">{loading ? '…' : taskLoadError ? 'Нет данных' : `${completed} / ${tasks.length}`}<span>задач выполнено</span></div>{!loading&&!taskLoadError&&<div className="progress-track" role="progressbar" aria-label="Выполненные задачи" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ width: `${progress}%` }} /></div>}<p>{taskLoadError ? 'Повтори загрузку, чтобы увидеть прогресс.' : tasks.length ? 'Каждая галочка — ещё один шаг вперёд.' : 'Всё начинается с первой маленькой задачи.'}</p></article>
+        <article className="overview-card next-deadline"><span className="card-kicker">НА ГОРИЗОНТЕ</span><h2>{studyLoadError ? 'Дедлайны недоступны' : nearest?.title || 'Место для новых планов'}</h2><p>{studyLoadError ? 'Повтори загрузку предметов и дедлайнов.' : nearest ? `${subjects.find(subject => subject.id === nearest.subject_id)?.name || 'Предмет'} · ${parseDate(nearest.due_date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}` : 'Добавь дедлайн — мы сохраним его в календаре.'}</p><a href="#deadlines">{nearest ? 'Открыть дедлайны' : 'Добавить дедлайн'} <span aria-hidden="true">↗</span></a></article>
       </section>
       <Insights />
       <div className="planner-grid">
     <section className="panel tasks-panel" id="tasks">
-      <div className="panel-heading"><div><p className="card-kicker">ШАГ ЗА ШАГОМ</p><h2>Мои задачи</h2></div><span className="count-badge">{tasks.length}</span></div>
+      <div className="panel-heading"><div><p className="card-kicker">ШАГ ЗА ШАГОМ</p><h2>Мои задачи</h2></div><span className="count-badge">{taskLoadError ? '—' : tasks.length}</span></div>
       <div className="task-filters">
         <input type="search" aria-label="Поиск задач" placeholder="Найти задачу…" value={search} onChange={e => setSearch(e.target.value)} />
         <select aria-label="Статус задач" value={statusFilter} onChange={e => setStatusFilter(e.target.value as TaskFilter)}><option value="all">Все задачи</option><option value="active">Активные</option><option value="completed">Выполненные</option></select>
