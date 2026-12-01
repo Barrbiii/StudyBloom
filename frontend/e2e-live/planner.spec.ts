@@ -1,3 +1,4 @@
+import { openPlanner } from '../e2e-support/openPlanner';
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -13,7 +14,7 @@ test('реальный Docker: аккаунты, занятия, привычк�
   });
   const password = `Live-${randomUUID()}`;
   const username = `live_${Date.now()}_${randomUUID().slice(0, 8)}`;
-  await page.goto('/');
+  await openPlanner(page);
   await page.getByRole('button', { name: 'Нет аккаунта? Зарегистрироваться', exact: true }).click();
   await page.getByLabel('Логин', { exact: true }).fill(username);
   await page.getByLabel('Пароль', { exact: true }).fill(password);
