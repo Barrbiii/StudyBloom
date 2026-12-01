@@ -1,3 +1,4 @@
+import { openPlanner } from '../e2e-support/openPlanner';
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -18,7 +19,7 @@ test('CLI-демопрофиль: реальные примеры и мобил�
   execFileSync('python3',['../scripts/create-demo.py','--username',username],{
     env:{...process.env,STUDYBLOOM_DEMO_PASSWORD:password},timeout:60000,stdio:'pipe',
   });
-  await page.goto('/');
+  await openPlanner(page);
   await page.getByLabel('Логин',{exact:true}).fill(username);
   await page.getByLabel('Пароль',{exact:true}).fill(password);
   await page.getByRole('button',{name:'Войти',exact:true}).click();
