@@ -21,6 +21,9 @@ if ! git merge-base --is-ancestor HEAD origin/main; then
   exit 1
 fi
 git merge --ff-only origin/main
-docker compose up --build -d
+if ! docker compose up --build -d --wait --wait-timeout 180; then
+  echo 'Готовность контейнеров не подтверждена. Проверьте docker compose ps и локальные логи; тома не удалялись.' >&2
+  exit 1
+fi
 docker compose ps
-echo 'Сборка и запуск завершены. Откройте http://localhost:5173. Тома базы данных сохранены.'
+echo 'Сборка завершена, готовность контейнеров подтверждена. Откройте http://localhost:5173. Тома базы данных сохранены.'
