@@ -38,6 +38,7 @@ function App() {
   const [selectedSubject, setSelectedSubject] = React.useState('');
   const [error, setError] = React.useState('');
   const [loading, setLoading] = React.useState(true);
+  const [taskSaving,setTaskSaving]=React.useState(false),[subjectSaving,setSubjectSaving]=React.useState(false),[deadlineSaving,setDeadlineSaving]=React.useState(false);
 
   const [taskLoadError,setTaskLoadError]=React.useState('');
   const [studyLoadError,setStudyLoadError]=React.useState('');
@@ -67,7 +68,8 @@ function App() {
 
   async function addSubject(event: React.FormEvent) {
     event.preventDefault();
-    if (!subjectDraft.trim()) return;
+    if (subjectSaving || !subjectDraft.trim()) return;
+    setSubjectSaving(true);
     setError('');
     try {
       const response = await apiFetch('/api/subjects', {
@@ -79,11 +81,13 @@ function App() {
       setSubjectDraft('');
       await loadStudy();
     } catch { setError('Не удалось добавить предмет.'); }
+    finally { setSubjectSaving(false); }
   }
 
   async function addDeadline(event: React.FormEvent) {
     event.preventDefault();
-    if (!deadlineDraft.trim() || !deadlineDate || !selectedSubject) return;
+    if (deadlineSaving || !deadlineDraft.trim() || !deadlineDate || !selectedSubject) return;
+    setDeadlineSaving(true);
     setError('');
     try {
       const response = await apiFetch('/api/deadlines', {
@@ -99,6 +103,7 @@ function App() {
       setDeadlineDate('');
       await loadStudy();
     } catch { setError('Не удалось добавить дедлайн.'); }
+    finally { setDeadlineSaving(false); }
   }
 
   async function deleteDeadline(id: number) {
@@ -113,7 +118,8 @@ function App() {
   async function addTask(event: React.FormEvent) {
     event.preventDefault();
     const title = draft.trim();
-    if (!title) return;
+    if (taskSaving || !title) return;
+    setTaskSaving(true);
     setError('');
     try {
       const response = await apiFetch(API, {
@@ -127,7 +133,7 @@ function App() {
       await loadTasks();
     } catch {
       setError('Не удалось добавить задачу.');
-    }
+    } finally { setTaskSaving(false); }
   }
 
   async function toggleTask(task: Task) {
@@ -224,10 +230,10 @@ function App() {
       </div>
       <p className="note">Показано {visibleTasks.length} из {tasks.length}</p>
       <button type="button" disabled={!visibleTasks.length} onClick={exportTasks}>Экспорт показанных задач</button>
-      <form onSubmit={addTask}>
-        <input aria-label="Название задачи" placeholder="Добавить задачу..." value={draft} onChange={e => setDraft(e.target.value)} />
-        <select aria-label="Приоритет новой задачи" value={newPriority} onChange={e => setNewPriority(e.target.value)}><option value="high">Высокий</option><option value="normal">Обычный</option><option value="low">Низкий</option></select>
-        <button type="submit">Добавить +</button>
+      <form onSubmit={addTask} aria-label="Новая задача" aria-busy={taskSaving}>
+        <input required maxLength={255} readOnly={taskSaving} aria-label="Название задачи" placeholder="Добавить задачу..." value={draft} onChange={e => setDraft(e.target.value)} />
+        <select disabled={taskSaving} aria-label="Приоритет новой задачи" value={newPriority} onChange={e => setNewPriority(e.target.value)}><option value="high">Высокий</option><option value="normal">Обычный</option><option value="low">Низкий</option></select>
+        <button type="submit" disabled={taskSaving || !draft.trim()}>Добавить +</button>
       </form>
       {loading && <p className="note">Загружаем задачи...</p>}
       {!loading && !taskLoadError && tasks.length === 0 && <p className="note">Пока нет задач. Добавь первую 🌸</p>}
@@ -245,9 +251,9 @@ function App() {
     </section>
     <section className="panel subjects-panel" id="subjects">
       <p className="card-kicker">ТВОЙ УЧЕБНЫЙ МИР</p><h2>Мои предметы</h2>
-      <form onSubmit={addSubject}>
-        <input aria-label="Название предмета" placeholder="Например, математика" value={subjectDraft} onChange={e => setSubjectDraft(e.target.value)} />
-        <button type="submit">Добавить предмет</button>
+      <form onSubmit={addSubject} aria-label="Новый предмет" aria-busy={subjectSaving}>
+        <input required maxLength={120} readOnly={subjectSaving} aria-label="Название предмета" placeholder="Например, математика" value={subjectDraft} onChange={e => setSubjectDraft(e.target.value)} />
+        <button type="submit" disabled={subjectSaving || !subjectDraft.trim()}>Добавить предмет</button>
       </form>
       <div className="subject-list">
         {subjects.map(subject => <span className="subject-chip" key={subject.id}>
@@ -258,14 +264,14 @@ function App() {
     </section>
     <section className="panel deadlines-panel" id="deadlines">
       <p className="card-kicker">ВСЕМУ СВОЁ ВРЕМЯ</p><h2>Дедлайны</h2>
-      <form onSubmit={addDeadline} className="deadline-form">
-        <input aria-label="Название дедлайна" placeholder="Что нужно сдать?" value={deadlineDraft} onChange={e => setDeadlineDraft(e.target.value)} />
-        <input aria-label="Дата дедлайна" type="date" value={deadlineDate} onChange={e => setDeadlineDate(e.target.value)} required />
-        <select aria-label="Предмет" value={selectedSubject} onChange={e => setSelectedSubject(e.target.value)} required>
+      <form onSubmit={addDeadline} className="deadline-form" aria-label="Новый дедлайн" aria-busy={deadlineSaving}>
+        <input required maxLength={255} readOnly={deadlineSaving} aria-label="Название дедлайна" placeholder="Что нужно сдать?" value={deadlineDraft} onChange={e => setDeadlineDraft(e.target.value)} />
+        <input readOnly={deadlineSaving} aria-label="Дата дедлайна" type="date" value={deadlineDate} onChange={e => setDeadlineDate(e.target.value)} required />
+        <select disabled={deadlineSaving} aria-label="Предмет" value={selectedSubject} onChange={e => setSelectedSubject(e.target.value)} required>
           <option value="">Выбери предмет</option>
           {subjects.map(subject => <option value={subject.id} key={subject.id}>{subject.name}</option>)}
         </select>
-        <button type="submit" disabled={subjects.length === 0}>Добавить</button>
+        <button type="submit" disabled={deadlineSaving || subjects.length === 0 || !deadlineDraft.trim()}>Добавить</button>
       </form>
       {deadlines.map(deadline => <div className="deadline-row" key={deadline.id}>
         <span><strong>{deadline.title}</strong><small>{subjects.find(s => s.id === deadline.subject_id)?.name || 'Предмет удалён'} · {parseDate(deadline.due_date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}</small></span>
