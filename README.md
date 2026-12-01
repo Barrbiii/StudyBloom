@@ -14,6 +14,8 @@ docker compose up --build -d
 
 Остановка: `docker compose down`.
 
+Комплект для защиты: [DEFENSE_READY.md](docs/DEFENSE_READY.md).
+
 ## Текущий статус
 
 Реализованы личные аккаунты по логину/паролю и изоляция данных; задачи с приоритетом,
