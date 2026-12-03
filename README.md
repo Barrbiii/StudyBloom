@@ -4,15 +4,27 @@
 
 ## Запуск на Linux
 
-Установите Docker Engine и Docker Compose plugin. Затем из корня проекта:
+**Впервые на этом компьютере? [Полная пошаговая установка с нуля на Ubuntu 24.04 LTS](docs/LINUX_FIRST_RUN.md)**:
+Docker Engine и Compose → скачивание проекта → первый запуск → аккаунт → доступ преподавателю.
+Подходит для обычного компьютера с Linux, без UTM и Docker Desktop.
+
+После установки Docker и настройки доступа пользователя скачайте проект:
 
 ```bash
-docker compose up --build -d
+git clone https://github.com/Barrbiii/StudyBloom.git
+cd StudyBloom
+docker compose up -d --build --wait --wait-timeout 180
+docker compose ps
+curl --fail http://localhost:5173/api/ready
 ```
 
-Откройте http://localhost:5173 (интерфейс) и http://localhost:8000/docs (API).
+Если папка уже существует, используйте её и раздел обновления в инструкции, не создавайте новую копию для прежних данных.
+Откройте http://localhost:5173 (интерфейс) и http://localhost:8000/docs (API на том же Linux-хосте).
+При первом открытии выберите «Нет аккаунта? Зарегистрироваться»: логин из латинских букв,
+цифр и `_` (3–64 символа), пароль 12–128 символов.
 
-Остановка: `docker compose down`.
+Остановка: `docker compose stop`; запуск существующих контейнеров: `docker compose start`.
+Не используйте `docker compose down -v`: этот флаг удаляет том базы данных.
 
 Комплект для защиты: [DEFENSE_READY.md](docs/DEFENSE_READY.md).
 
@@ -29,7 +41,8 @@ docker compose up --build -d
 Старые записи без владельца сохранены без автоматического присвоения аккаунтам.
 Занятия отображаются в календаре месяца/недели и открывают редактор общего шаблона.
 Ограничения: исключения праздничных занятий ещё не добавлены; Pomodoro сохраняется явным нажатием по истечении
-времени. Linux VM в UTM на пользовательском Mac ещё предстоит установить и проверить.
+времени. Для обычного Linux-компьютера VM не требуется. Запуск на конкретном компьютере
+и доступ со второго устройства проверяются отдельно от CI.
 
 Подробности: [аккаунты](docs/ACCOUNTS.md), [расписание](docs/TIMETABLE.md),
 [повторения задач](docs/RECURRING_TASKS.md), [Pomodoro](docs/POMODORO.md), [привычки](docs/HABITS.md), [аналитика](docs/DASHBOARD.md), [архив](docs/PERSONAL_EXPORT.md),
@@ -37,7 +50,8 @@ docker compose up --build -d
 
 План и фактический прогресс: [PROJECT_STATUS.md](PROJECT_STATUS.md).
 [Матрица требований и доказательства готовности](docs/ACCEPTANCE.md).
-Инструкция Linux: [docs/LINUX_DEMO.md](docs/LINUX_DEMO.md).
+Инструкции: [первый запуск на обычном Linux](docs/LINUX_FIRST_RUN.md),
+[Ubuntu в UTM на Mac](docs/LINUX_DEMO.md).
 [Отдельный демопрофиль и сценарий защиты](docs/DEFENSE.md):
 `python3 scripts/create-demo.py` в запущенной Linux VM.
 
